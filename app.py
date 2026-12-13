@@ -7,8 +7,12 @@ app = Flask(__name__)
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 GEMINI_KEY = os.environ.get("GEMINI_KEY")
 
-tg_manzil = f"https://telegram.org{BOT_TOKEN}"
-gemini_manzil = "https://googleapis.com"
+# Brauzerda URL kesilib qolmasligi uchun bo'laklab ulandi:
+tg_manzil = "https://telegram.org" + "/bot" + str(BOT_TOKEN)
+gemini_manzil = (
+    "https://googleapis.com"
+    "/v1beta/models/gemini-2.5-flash:generateContent"
+)
 
 headers = {
     "Content-Type": "application/json",
@@ -18,10 +22,10 @@ headers = {
 foydalanuvchi_tarixi = {}
 
 qoida = (
-    "Sen doim faqat o'zbek tilida javob beradigan aqlli, samimiy va quvnoq yordamchisan. "
-    "Imlo xatolarimni ham tushunib, chiroyli javob qaytar. "
-    "Javoblaring qiziqarli va o'qishga oson bo'lishi uchun mavzuga mos emojilar (stikerlar) ishlat (masalan: 🚀, 💡, ✅, 😊, 🔥, 📌). "
-    "Matnda hech qachon yulduzcha (**) belgilarini ishlatma, ro'yxatlar uchun chiroyli emojilardan foydalan."
+    "Sen doim faqat o'zbek tilida javob beradigan aqlli yordamchisan. "
+    "Imlo xatolarimni ham tushunib, chiroyli javob qaytarasan. "
+    "Javoblaring qiziqarli va o'qishga oson bo'lsin. "
+    "Matnda hech qachon yulduzcha (**) belgisini ishlatma."
 )
 
 @app.route("/", methods=["GET"])
@@ -44,27 +48,41 @@ def webhook():
     if matn == "/start" or chat_id not in foydalanuvchi_tarixi:
         foydalanuvchi_tarixi[chat_id] = [
             {"role": "user", "parts": [{"text": qoida}]},
-            {"role": "model", "parts": [{"text": "Tushunarli! Endi chiroyli emojilar bilan, yulduzchalarsiz qiziqarli javob beraman! 😊✨"}]}
+            {"role": "model", "parts": [{"text": "Tushundim, faqat o'zbek tilida va yulduzchalarsiz javob beraman!"}]}
         ]
         if matn == "/start":
             requests.post(f"{tg_manzil}/sendMessage", json={
                 "chat_id": chat_id,
-                "text": "Assalomu alaykum! 👋 Men sizning yangilangan AI yordamchingizman 🤖✨\nIstalgan savolingizni yozing, chiroyli qilib javob beraman! 🚀"
+                "text": "Assalomu alaykum! 👋 Menga istalgan savolingizni yozishingiz mumkin."
             })
             return "OK", 200
 
-    requests.post(f"{tg_manzil}/sendChatAction", json={"chat_id": chat_id, "action": "typing"})
+    requests.post(f"{tg_manzil}/sendChatAction", json={
+        "chat_id": chat_id,
+        "action": "typing"
+    })
     foydalanuvchi_tarixi[chat_id].append({"role": "user", "parts": [{"text": matn}]})
 
     try:
-        javob = requests.post(gemini_manzil, headers=headers, json={"contents": foydalanuvchi_tarixi[chat_id]}).json()
+        javob = requests.post(
+            gemini_manzil,
+            headers=headers,
+            json={"contents": foydalanuvchi_tarixi[chat_id]}
+        ).json()
+
         if "candidates" in javob:
             ai_javobi = javob['candidates'][0]['content']['parts'][0]['text']
-            toza_javob = ai_javobi.replace("**", "").replace("* ", "🔹 ").replace("*", "")
+            toza_javob = ai_javobi.replace("**", "")
             foydalanuvchi_tarixi[chat_id].append({"role": "model", "parts": [{"text": toza_javob}]})
-            requests.post(f"{tg_manzil}/sendMessage", json={"chat_id": chat_id, "text": toza_javob})
+            requests.post(f"{tg_manzil}/sendMessage", json={
+                "chat_id": chat_id,
+                "text": toza_javob
+            })
         else:
-            requests.post(f"{tg_manzil}/sendMessage", json={"chat_id": chat_id, "text": "Hozir biroz xatolik yuz berdi, qayta urinib ko'ring 🙏"})
+            requests.post(f"{tg_manzil}/sendMessage", json={
+                "chat_id": chat_id,
+                "text": "Kechirasiz, hozir javob bera olmayman. Birozdan so'ng urinib ko'ring."
+            })
     except Exception as e:
         print("Xato:", e)
 
@@ -73,4 +91,4 @@ def webhook():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
-  
+    
