@@ -77,7 +77,7 @@ def webhook():
                 "chat_id": chat_id,
                 "text": toza_javob
             })
-            else:
+        else:
             xato_matni = str(javob)
             requests.post(f"{tg_manzil}/sendMessage", json={
                 "chat_id": chat_id,
