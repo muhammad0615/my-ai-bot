@@ -10,8 +10,8 @@ GEMINI_KEY = os.environ.get("GEMINI_KEY")
 # Brauzerda URL kesilib qolmasligi uchun bo'laklab ulandi:
 tg_manzil = "https://" + "api." + "telegram.org/bot" + str(BOT_TOKEN)
 gemini_manzil = (
-    "https://" + "generativelanguage." + "googleapis.com"
-    + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + str(GEMINI_KEY)
+    "https://" + "aiplatform." + "googleapis.com"
+    + "/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=" + str(GEMINI_KEY)
 )
 
 headers = {
