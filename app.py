@@ -77,11 +77,13 @@ def webhook():
                 "chat_id": chat_id,
                 "text": toza_javob
             })
-        else:
+            else:
+            xato_matni = str(javob)
             requests.post(f"{tg_manzil}/sendMessage", json={
                 "chat_id": chat_id,
-                "text": "Kechirasiz, hozir javob bera olmayman. Birozdan so'ng urinib ko'ring."
+                "text": f"Xato: {xato_matni[:500]}"
             })
+        
     except Exception as e:
         print("Xato:", e)
 
