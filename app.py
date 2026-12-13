@@ -26,7 +26,6 @@ qoida = (
     "Javoblaring qiziqarli va o'qishga oson bo'lsin. "
     "Matnda hech qachon yulduzcha (**) belgisini ishlatma."
 )
-)
 
 @app.route("/", methods=["GET"])
 def home():
