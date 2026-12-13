@@ -23,7 +23,7 @@ tg_file_manzil = p + "api." + "telegram." + "org" + s + "file" + s + "bot" + str
 
 gemini_base = p + "generativelanguage." + "googleapis." + "com" + s + "v1beta" + s + "models" + s
 cf_base = p + "api." + "cloudflare." + "com" + s + "client" + s + "v4" + s + "accounts" + s + str(CF_ACCOUNT_ID) + s + "ai" + s + "run" + s
-gemini_manzil = gemini_base + "gemini-2.5-flash:generateContent?key=" + str(GEMINI_KEY)
+gemini_manzil = gemini_base + "gemini-3.5-flash-lite:generateContent?key=" + str(GEMINI_KEY)
 headers = {
     "Content-Type": "application/json"
 }
@@ -310,7 +310,7 @@ def webhook():
             foydalanuvchi_tarixi[chat_id].append({"role": "model", "parts": [{"text": toza_javob}]})
             xabar_yuborish(chat_id, toza_javob)
         else:
-            xabar_yuborish(chat_id, f"Xato sababi: {javob}")
+            xabar_yuborish(chat_id, "Kechirasiz, javob olishda xatolik yuz berdi.")
     except Exception as e:
         print("Xato:", e)
         xabar_yuborish(chat_id, "Texnik xatolik yuz berdi.")
