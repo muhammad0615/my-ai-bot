@@ -1,6 +1,8 @@
 import os
 import base64
 import requests
+import random
+import urllib.parse
 from flask import Flask, request
 
 app = Flask("telegram_bot")
@@ -16,10 +18,8 @@ tg_manzil = p + "api." + "telegram." + "org" + s + "bot" + str(BOT_TOKEN)
 tg_file_manzil = p + "api." + "telegram." + "org" + s + "file" + s + "bot" + str(BOT_TOKEN)
 
 gemini_base = p + "generativelanguage." + "googleapis." + "com" + s + "v1beta" + s + "models" + s
-
+poll_base = p + "image." + "pollinations." + "ai" + s + "prompt" + s
 gemini_manzil = gemini_base + "gemini-3.8-flash:generateContent?key=" + str(GEMINI_KEY)
-gemini_rasm_manzil = gemini_base + "gemini-2.5-flash-image:generateContent?key=" + str(GEMINI_KEY)
-
 headers = {
     "Content-Type": "application/json"
 }
@@ -69,56 +69,45 @@ def tg_rasmni_olish(file_id):
     res = requests.get(f"{tg_manzil}/getFile?file_id={file_id}").json()
     if res.get("ok"):
         file_path = res["result"]["file_path"]
-        rasm_res = requests.get(f"{tg_file_manzil}/{file_path}")
-        return base64.b64encode(rasm_res.content).decode("utf-8")
-    return None
+        rasm_url = f"{tg_file_manzil}/{file_path}"
+        rasm_res = requests.get(rasm_url)
+        return base64.b64encode(rasm_res.content).decode("utf-8"), rasm_url
+    return None, None
 
-
-def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None):
-    requests.post(f"{tg_manzil}/sendChatAction", json={
-        "chat_id": chat_id,
-        "action": "upload_photo"
-    })
-
-    parts = []
-    if rasm_base64:
-        parts.append({
-            "inline_data": {
-                "mime_type": "image/jpeg",
-                "data": rasm_base64
-            }
-        }) 
-    parts.append({"text": prompt})
-
-    payload = {
-        "contents": [{"role": "user", "parts": parts}],
-        "generationConfig": {
-            "responseModalities": ["TEXT", "IMAGE"]
+def inglizchaga_tarjima(matn):
+    try:
+        payload = {
+            "contents": [{"role": "user", "parts": [{
+                "text": "Translate this image prompt into clear English. Return ONLY the English text: " + matn
+            }]}]
         }
-    }
+        res = requests.post(gemini_manzil, headers=headers, json=payload, timeout=15).json()
+        if "candidates" in res:
+            return res["candidates"][0]["content"]["parts"][0]["text"].strip()
+    except Exception:
+        pass
+    return matn
+
+def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None):
+    requests.post(f"{tg_manzil}/sendChatAction", json={"chat_id": chat_id, "action": "upload_photo"})
+    inglizcha = urllib.parse.quote(inglizchaga_tarjima(prompt))
+    seed = random.randint(1, 999999)
+
+    if rasm_url:
+        kod_url = urllib.parse.quote(rasm_url, safe="")
+        url = f"{poll_base}{inglizcha}?model=kontext&image={kod_url}&seed={seed}&nologo=true"
+    else:
+        url = f"{poll_base}{inglizcha}?model=flux&width=1024&height=1024&seed={seed}&nologo=true"
 
     try:
-        javob = requests.post(gemini_rasm_manzil, headers=headers, json=payload, timeout=60).json()
-        if "candidates" in javob:
-            qismlar = javob["candidates"][0]["content"]["parts"]
-            tayyor_rasm = None
-            matn_javob = ""
-
-            for q in qismlar:
-                if "inlineData" in q:
-                    tayyor_rasm = base64.b64decode(q["inlineData"]["data"])
-                elif "text" in q:
-                    matn_javob += q["text"].replace("**", "")
-
-            if tayyor_rasm:
-                rasm_yuborish(chat_id, tayyor_rasm, matn_javob or "Tayyor!")
-                return
-        xabar_yuborish(chat_id, f"Xato sababi: {javob}")
-    except Exception as e:
-        print("Rasm xatosi:", e)
-        xabar_yuborish(chat_id, "Rasm bilan ishlashda xatolik yuz berdi.")
-
-
+        res = requests.get(url, timeout=90)
+        if res.status_code == 200 and "image" in res.headers.get("Content-Type", ""):
+            rasm_yuborish(chat_id, res.content, "Tayyor!")
+        else:
+            xabar_yuborish(chat_id, "Hozir rasm serveri band, birozdan so'ng qayta urinib ko'ring.")
+    except Exception:
+        xabar_yuborish(chat_id, "Rasm tayyorlashda xatolik yuz berdi.")
+        
 @app.route("/", methods=["GET"])
 def home():
     return "Bot 24/7 faol ishlamoqda!", 200
@@ -198,7 +187,7 @@ def webhook():
 
     if rasmlar:
         file_id = rasmlar[-1]["file_id"]
-        rasm_b64 = tg_rasmni_olish(file_id)
+                rasm_b64, rasm_url = tg_rasmni_olish(file_id)
         if not rasm_b64:
             xabar_yuborish(chat_id, "Rasmni yuklab olishda xatolik bo'ldi.")
             return "OK", 200
@@ -208,7 +197,7 @@ def webhook():
         tahrir_soralganmi = any(s in izoh_kichik for s in TAHRIRLASH_SOZLARI)
 
         if izoh_kichik and (tahrir_soralganmi or (not tahlil_soralganmi and "?" not in izoh_kichik)):
-            ai_rasm_yarat_yoki_tahrirla(chat_id, izoh, rasm_base64=rasm_b64)
+                        ai_rasm_yarat_yoki_tahrirla(chat_id, izoh, rasm_url=rasm_url)
             return "OK", 200
 
         requests.post(f"{tg_manzil}/sendChatAction", json={
