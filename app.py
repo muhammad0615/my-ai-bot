@@ -23,7 +23,7 @@ tg_file_manzil = p + "api." + "telegram." + "org" + s + "file" + s + "bot" + str
 
 gemini_base = p + "generativelanguage." + "googleapis." + "com" + s + "v1beta" + s + "models" + s
 cf_base = p + "api." + "cloudflare." + "com" + s + "client" + s + "v4" + s + "accounts" + s + str(CF_ACCOUNT_ID) + s + "ai" + s + "run" + s
-gemini_manzil = gemini_base + "gemini-3.8-flash:generateContent?key=" + str(GEMINI_KEY)
+gemini_manzil = gemini_base + "gemini-2.5-flash:generateContent?key=" + str(GEMINI_KEY)
 headers = {
     "Content-Type": "application/json"
 }
