@@ -113,7 +113,7 @@ def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None):
             if tayyor_rasm:
                 rasm_yuborish(chat_id, tayyor_rasm, matn_javob or "Tayyor!")
                 return
-        xabar_yuborish(chat_id, "Kechirasiz, rasmni tayyorlab bo'lmadi. Buyruqni boshqacharoq yozib ko'ring.")
+        xabar_yuborish(chat_id, f"Xato sababi: {javob}")
     except Exception as e:
         print("Rasm xatosi:", e)
         xabar_yuborish(chat_id, "Rasm bilan ishlashda xatolik yuz berdi.")
