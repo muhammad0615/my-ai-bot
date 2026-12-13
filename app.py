@@ -1,18 +1,24 @@
 import os
+import base64
 import requests
 from flask import Flask, request
 
-app = Flask(__name__)
+app = Flask("telegram_bot")
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 GEMINI_KEY = os.environ.get("GEMINI_KEY")
-ADMIN_ID = 8744987583  # <-- SHU YERGA O'Z TELEGRAM ID RAQAMINGIZNI YOZING
+ADMIN_ID = 8744987583
 
-tg_manzil = "https://" + "api." + "telegram.org/bot" + str(BOT_TOKEN)
-gemini_manzil = (
-    "https://" + "generativelanguage." + "googleapis.com"
-    + "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + str(GEMINI_KEY)
-)
+s = chr(47)
+p = "https:" + s + s
+
+tg_manzil = p + "api." + "telegram." + "org" + s + "bot" + str(BOT_TOKEN)
+tg_file_manzil = p + "api." + "telegram." + "org" + s + "file" + s + "bot" + str(BOT_TOKEN)
+
+gemini_base = p + "generativelanguage." + "googleapis." + "com" + s + "v1beta" + s + "models" + s
+
+gemini_manzil = gemini_base + "gemini-3.8-flash:generateContent?key=" + str(GEMINI_KEY)
+gemini_rasm_manzil = gemini_base + "gemini-nano-banana-3:generateContent?key=" + str(GEMINI_KEY)
 
 headers = {
     "Content-Type": "application/json"
@@ -23,11 +29,28 @@ foydalanuvchilar = set()
 admin_holati = {}
 
 qoida = (
-    "Sen doim faqat o'zbek tilida javob beradigan aqlli va samimiy yordamchisan. "
-    "Imlo xatolarimni ham tushunib, chiroyli javob qaytarasan. "
-    "Javoblaring qiziqarli, o'qishga oson bo'lsin va matn mazmuniga mos emojilardan (😊, ✨, 💡, 🚀, 👍 va h.k.) chiroyli foydalan. "
+    "Sen doim faqat o'zbek tilida javob berasan. "
+    "Imlo xatolarimni ham tushunib, chiroyli va tushunarli javob qaytarasan. "
+    "Javoblaring qiziqarli, o'qishga oson bo'lsin. "
     "Matnda hech qachon yulduzcha (**) belgisini ishlatma."
 )
+
+YASASH_SOZLARI = (
+    "rasm yasa", "rasm chiz", "rasmini yasa", "rasmini chiz",
+    "surat yasa", "surat chiz", "chizib ber", "yasab ber", "generatsiya qil"
+)
+
+TAHRIRLASH_SOZLARI = (
+    "tahrirla", "o'zgartir", "ozgartir", "qil", "qilib ber", "qo'sh", "qosh",
+    "olib tashla", "o'chir", "ochir", "fonini", "fon", "rangini", "kiyim",
+    "bunday", "shunday", "qo'y", "qoy", "almashtir", "bezat", "chiroyli qil"
+)
+
+TAHLIL_SOZLARI = (
+    "ko'rib ber", "korib ber", "nima bu", "tushuntir", "tahlil", "o'qi", "oqi",
+    "fikr", "qara", "kim bu", "qayer", "tarjima", "yordam", "yechib ber"
+)
+
 
 def xabar_yuborish(chat_id, text, tugmalar=None):
     malumot = {"chat_id": chat_id, "text": text}
@@ -35,9 +58,71 @@ def xabar_yuborish(chat_id, text, tugmalar=None):
         malumot["reply_markup"] = {"keyboard": tugmalar, "resize_keyboard": True}
     requests.post(f"{tg_manzil}/sendMessage", json=malumot)
 
+
+def rasm_yuborish(chat_id, rasm_bayt, izoh=""):
+    files = {"photo": ("rasm.png", rasm_bayt, "image/png")}
+    data = {"chat_id": chat_id, "caption": izoh[:1000]}
+    requests.post(f"{tg_manzil}/sendPhoto", data=data, files=files)
+
+
+def tg_rasmni_olish(file_id):
+    res = requests.get(f"{tg_manzil}/getFile?file_id={file_id}").json()
+    if res.get("ok"):
+        file_path = res["result"]["file_path"]
+        rasm_res = requests.get(f"{tg_file_manzil}/{file_path}")
+        return base64.b64encode(rasm_res.content).decode("utf-8")
+    return None
+
+
+def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None):
+    requests.post(f"{tg_manzil}/sendChatAction", json={
+        "chat_id": chat_id,
+        "action": "upload_photo"
+    })
+
+    parts = []
+    if rasm_base64:
+        parts.append({
+            "inline_data": {
+                "mime_type": "image/jpeg",
+                "data": rasm_base64
+            }
+        })
+    parts.append({"text": prompt})
+
+    payload = {
+        "contents": [{"parts": parts}],
+        "generationConfig": {
+            "responseModalities": ["IMAGE", "TEXT"]
+        }
+    }
+
+    try:
+        javob = requests.post(gemini_rasm_manzil, headers=headers, json=payload, timeout=60).json()
+        if "candidates" in javob:
+            qismlar = javob["candidates"][0]["content"]["parts"]
+            tayyor_rasm = None
+            matn_javob = ""
+
+            for q in qismlar:
+                if "inlineData" in q:
+                    tayyor_rasm = base64.b64decode(q["inlineData"]["data"])
+                elif "text" in q:
+                    matn_javob += q["text"].replace("**", "")
+
+            if tayyor_rasm:
+                rasm_yuborish(chat_id, tayyor_rasm, matn_javob or "Tayyor!")
+                return
+        xabar_yuborish(chat_id, "Kechirasiz, rasmni tayyorlab bo'lmadi. Buyruqni boshqacharoq yozib ko'ring.")
+    except Exception as e:
+        print("Rasm xatosi:", e)
+        xabar_yuborish(chat_id, "Rasm bilan ishlashda xatolik yuz berdi.")
+
+
 @app.route("/", methods=["GET"])
 def home():
     return "Bot 24/7 faol ishlamoqda!", 200
+
 
 @app.route("/webhook", methods=["POST"])
 def webhook():
@@ -48,43 +133,46 @@ def webhook():
 
     xabar = yangilik["message"]
     matn = xabar.get("text")
+    izoh = xabar.get("caption", "")
+    rasmlar = xabar.get("photo")
     chat_id = xabar.get("chat", {}).get("id")
 
-    if not matn or not chat_id:
+    if not chat_id or (not matn and not rasmlar):
         return "OK", 200
 
     foydalanuvchilar.add(chat_id)
 
-    # ADMIN PANEL BUYRUQLARI
-    if chat_id == ADMIN_ID:
+    if matn and chat_id == ADMIN_ID:
         if matn == "/admin":
             admin_holati[chat_id] = None
             tugmalar = [
-                [{"text": "📊 Statistika"}, {"text": "📢 Hammaga xabar"}],
-                [{"text": "🧠 Qoidani o'zgartirish"}, {"text": "❌ Panelni yopish"}]
+                [{"text": "📊 Statistika"}],
+                [{"text": "🧠 Qoidani o'zgartirish"}],
+                [{"text": "📢 Hammaga xabar"}],
+                [{"text": "❌ Panelni yopish"}]
             ]
             xabar_yuborish(chat_id, "👑 Admin panelga xush kelibsiz!", tugmalar)
             return "OK", 200
 
         elif matn == "📊 Statistika":
-            xabar_yuborish(chat_id, f"📊 Jami faol foydalanuvchilar: {len(foydalanuvchilar)} ta\n💬 Suhbatdagi xotiralar: {len(foydalanuvchi_tarixi)} ta")
+            xabar_yuborish(chat_id, f"📊 Jami foydalanuvchilar: {len(foydalanuvchilar)} ta")
             return "OK", 200
 
         elif matn == "📢 Hammaga xabar":
             admin_holati[chat_id] = "reklama"
-            xabar_yuborish(chat_id, "📢 Barcha foydalanuvchilarga yuboriladigan xabar matnini yozing:")
+            xabar_yuborish(chat_id, "📢 Barchaga yuboriladigan xabarni yozing:")
             return "OK", 200
 
         elif matn == "🧠 Qoidani o'zgartirish":
             admin_holati[chat_id] = "qoida"
-            xabar_yuborish(chat_id, f"🧠 Hozirgi qoida:\n{qoida}\n\nYangi qoidani yozib yuboring:")
+            xabar_yuborish(chat_id, f"🧠 Hozirgi qoida:\n{qoida}\n\nYangi qoidani yozing:")
             return "OK", 200
 
         elif matn == "❌ Panelni yopish":
             admin_holati[chat_id] = None
             requests.post(f"{tg_manzil}/sendMessage", json={
                 "chat_id": chat_id,
-                "text": "Admin panel yopildi ✅",
+                "text": "Admin panel yopildi.",
                 "reply_markup": {"remove_keyboard": True}
             })
             return "OK", 200
@@ -105,18 +193,67 @@ def webhook():
             admin_holati[chat_id] = None
             qoida = matn
             foydalanuvchi_tarixi.clear()
-            xabar_yuborish(chat_id, "✅ Botning qoidasi yangilandi va barcha xotiralar tozalandi!")
+            xabar_yuborish(chat_id, "✅ Bot qoidasi yangilandi!")
             return "OK", 200
 
-    # ODDIY FOYDALANUVCHILAR UCHUN
+    if rasmlar:
+        file_id = rasmlar[-1]["file_id"]
+        rasm_b64 = tg_rasmni_olish(file_id)
+        if not rasm_b64:
+            xabar_yuborish(chat_id, "Rasmni yuklab olishda xatolik bo'ldi.")
+            return "OK", 200
+
+        izoh_kichik = izoh.lower().strip()
+        tahlil_soralganmi = any(s in izoh_kichik for s in TAHLIL_SOZLARI)
+        tahrir_soralganmi = any(s in izoh_kichik for s in TAHRIRLASH_SOZLARI)
+
+        if izoh_kichik and (tahrir_soralganmi or (not tahlil_soralganmi and "?" not in izoh_kichik)):
+            ai_rasm_yarat_yoki_tahrirla(chat_id, izoh, rasm_base64=rasm_b64)
+            return "OK", 200
+
+        requests.post(f"{tg_manzil}/sendChatAction", json={
+            "chat_id": chat_id,
+            "action": "typing"
+        })
+        sorov_matni = izoh if izoh else "Ushbu rasmga qarab batafsil va tushunarli fikr bildir."
+        payload = {
+            "contents": [{
+                "role": "user",
+                "parts": [
+                    {"text": f"{qoida}\n\nFoydalanuvchi savoli: {sorov_matni}"},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": rasm_b64}}
+                ]
+            }]
+        }
+        try:
+            javob = requests.post(gemini_manzil, headers=headers, json=payload).json()
+            if "candidates" in javob:
+                ai_javobi = javob["candidates"][0]["content"]["parts"][0]["text"]
+                toza_javob = ai_javobi.replace("**", "")
+                xabar_yuborish(chat_id, toza_javob)
+            else:
+                xabar_yuborish(chat_id, "Kechirasiz, rasmni tahlil qilib bo'lmadi.")
+        except Exception as e:
+            print("Rasm tahlil xatosi:", e)
+            xabar_yuborish(chat_id, "Xatolik yuz berdi.")
+        return "OK", 200
+
     if matn == "/start" or chat_id not in foydalanuvchi_tarixi:
         foydalanuvchi_tarixi[chat_id] = [
             {"role": "user", "parts": [{"text": qoida}]},
-            {"role": "model", "parts": [{"text": "Tushundim, faqat o'zbek tilida, emojilar bilan va yulduzchalarsiz javob beraman! 😊"}]}
+            {"role": "model", "parts": [{"text": "Tushunarli, men faqat o'zbek tilida, chiroyli va yulduzchasiz javob beraman."}]}
         ]
-        if matn == "/start":
-            xabar_yuborish(chat_id, "Assalomu alaykum! 👋 Menga istalgan savolingizni yozishingiz mumkin.")
-            return "OK", 200
+    if matn == "/start":
+        xabar_yuborish(
+            chat_id,
+            "Assalomu alaykum! Menga savol yozishingiz, rasm yuborib fikr so'rashingiz "
+            "yoki rasm ostiga o'zgartirish buyrug'ini yozib tahrirlatishingiz mumkin!"
+        )
+        return "OK", 200
+
+    if any(s in matn.lower() for s in YASASH_SOZLARI):
+        ai_rasm_yarat_yoki_tahrirla(chat_id, matn)
+        return "OK", 200
 
     requests.post(f"{tg_manzil}/sendChatAction", json={
         "chat_id": chat_id,
@@ -132,17 +269,18 @@ def webhook():
         ).json()
 
         if "candidates" in javob:
-            ai_javobi = javob['candidates'][0]['content']['parts'][0]['text']
+            ai_javobi = javob["candidates"][0]["content"]["parts"][0]["text"]
             toza_javob = ai_javobi.replace("**", "")
             foydalanuvchi_tarixi[chat_id].append({"role": "model", "parts": [{"text": toza_javob}]})
             xabar_yuborish(chat_id, toza_javob)
         else:
-            xabar_yuborish(chat_id, "Kechirasiz, hozir javob bera olmayman. Birozdan so'ng urinib ko'ring.")
+            xabar_yuborish(chat_id, "Kechirasiz, javob olishda xatolik yuz berdi.")
     except Exception as e:
         print("Xato:", e)
+        xabar_yuborish(chat_id, "Texnik xatolik yuz berdi.")
 
     return "OK", 200
-
+    
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
