@@ -89,13 +89,13 @@ def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None):
             }
         }) 
     parts.append({"text": prompt})
-        
-        payload = {
+
+    payload = {
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
             "responseModalities": ["TEXT", "IMAGE"]
         }
-        }
+    }
 
     try:
         javob = requests.post(gemini_rasm_manzil, headers=headers, json=payload, timeout=60).json()
