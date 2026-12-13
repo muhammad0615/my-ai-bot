@@ -2,6 +2,8 @@ import os
 import base64
 import requests
 import random
+import io
+from PIL import Image
 import urllib.parse
 from flask import Flask, request
 
@@ -98,10 +100,15 @@ def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None
     try:
         if rasm_url:
             rasm_bayt = requests.get(rasm_url).content
+            img = Image.open(io.BytesIO(rasm_bayt)).convert("RGB").resize((512, 512))
+            buf = io.BytesIO()
+            img.save(buf, format="PNG")
+            png_bayt = buf.getvalue()
+
             model_url = cf_base + "@cf/runwayml/stable-diffusion-v1-5-img2img"
             payload = {
                 "prompt": inglizcha,
-                "image": list(rasm_bayt),
+                "image": list(png_bayt),
                 "strength": 0.65
             }
             res = requests.post(model_url, headers=cf_headers, json=payload, timeout=90)
