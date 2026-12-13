@@ -18,7 +18,7 @@ tg_file_manzil = p + "api." + "telegram." + "org" + s + "file" + s + "bot" + str
 gemini_base = p + "generativelanguage." + "googleapis." + "com" + s + "v1beta" + s + "models" + s
 
 gemini_manzil = gemini_base + "gemini-3.8-flash:generateContent?key=" + str(GEMINI_KEY)
-gemini_rasm_manzil = gemini_base + "gemini-nano-banana-3:generateContent?key=" + str(GEMINI_KEY)
+gemini_rasm_manzil = gemini_base + "gemini-2.5-flash-image:generateContent?key=" + str(GEMINI_KEY)
 
 headers = {
     "Content-Type": "application/json"
@@ -87,15 +87,15 @@ def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None):
                 "mime_type": "image/jpeg",
                 "data": rasm_base64
             }
-        })
+        }) 
     parts.append({"text": prompt})
-
-    payload = {
-        "contents": [{"parts": parts}],
+        
+        payload = {
+        "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
-            "responseModalities": ["IMAGE", "TEXT"]
+            "responseModalities": ["TEXT", "IMAGE"]
         }
-    }
+        }
 
     try:
         javob = requests.post(gemini_rasm_manzil, headers=headers, json=payload, timeout=60).json()
