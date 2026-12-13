@@ -33,9 +33,9 @@ foydalanuvchilar = set()
 admin_holati = {}
 oxirgi_rasm = {}
 qoida = (
-    "Sen doim faqat o'zbek tilida javob berasan. "
+    "Sen doim faqat o'zbek tilida, samimiy va do'stona ohangda javob berasan. "
     "Imlo xatolarimni ham tushunib, chiroyli va tushunarli javob qaytarasan. "
-    "Javoblaring qiziqarli, o'qishga oson bo'lsin. "
+    "Javoblaringda mavzuga mos emoji va stikerlarni (masalan: 😊, 🚀, ✨, 💡, 🔥, 👍) joyida va chiroyli ishlat, matn jonli ko'rinsin. "
     "Matnda hech qachon yulduzcha (**) belgisini ishlatma."
 )
 
