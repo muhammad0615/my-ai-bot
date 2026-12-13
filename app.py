@@ -100,7 +100,13 @@ def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None
     try:
         if rasm_url:
             rasm_bayt = requests.get(rasm_url).content
-            img = Image.open(io.BytesIO(rasm_bayt)).convert("RGB").resize((512, 512))
+            img = Image.open(io.BytesIO(rasm_bayt)).convert("RGB")
+            w, h = img.size
+            scale = 768 / max(w, h)
+            new_w = max(256, (int(w * scale) // 16) * 16)
+            new_h = max(256, (int(h * scale) // 16) * 16)
+            img = img.resize((new_w, new_h), Image.LANCZOS)
+
             buf = io.BytesIO()
             img.save(buf, format="PNG")
             png_bayt = buf.getvalue()
@@ -111,8 +117,8 @@ def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None
             }
             data = {
                 "prompt": inglizcha,
-                "width": "512",
-                "height": "512"
+                "width": str(new_w),
+                "height": str(new_h)
             }
             res = requests.post(model_url, headers=cf_headers, files=files, data=data, timeout=90).json()
             if res.get("success") and "image" in res.get("result", {}):
