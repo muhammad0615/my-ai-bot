@@ -11,12 +11,11 @@ GEMINI_KEY = os.environ.get("GEMINI_KEY")
 tg_manzil = "https://" + "api." + "telegram.org/bot" + str(BOT_TOKEN)
 gemini_manzil = (
     "https://" + "generativelanguage." + "googleapis.com"
-    + "/v1beta/models/gemini-2.5-flash:generateContent"
+    + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + str(GEMINI_KEY)
 )
 
 headers = {
-    "Content-Type": "application/json",
-    "Authorization": "Bearer " + str(GEMINI_KEY)
+    "Content-Type": "application/json"
 }
 
 foydalanuvchi_tarixi = {}
