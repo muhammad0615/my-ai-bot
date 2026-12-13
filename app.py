@@ -11,7 +11,7 @@ GEMINI_KEY = os.environ.get("GEMINI_KEY")
 tg_manzil = "https://" + "api." + "telegram.org/bot" + str(BOT_TOKEN)
 gemini_manzil = (
     "https://" + "generativelanguage." + "googleapis.com"
-    + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + str(GEMINI_KEY)
+    + "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + str(GEMINI_KEY)
 )
 
 headers = {
