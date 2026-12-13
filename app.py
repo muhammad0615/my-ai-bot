@@ -90,7 +90,7 @@ def inglizchaga_tarjima(matn):
         pass
     return matn
 
- def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None):
+def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None):
     requests.post(f"{tg_manzil}/sendChatAction", json={"chat_id": chat_id, "action": "upload_photo"})
     inglizcha = inglizchaga_tarjima(prompt)
     cf_headers = {"Authorization": f"Bearer {CF_API_TOKEN}"}
