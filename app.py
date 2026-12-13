@@ -310,7 +310,7 @@ def webhook():
             foydalanuvchi_tarixi[chat_id].append({"role": "model", "parts": [{"text": toza_javob}]})
             xabar_yuborish(chat_id, toza_javob)
         else:
-            xabar_yuborish(chat_id, "Kechirasiz, javob olishda xatolik yuz berdi.")
+            xabar_yuborish(chat_id, f"Xato sababi: {javob}")
     except Exception as e:
         print("Xato:", e)
         xabar_yuborish(chat_id, "Texnik xatolik yuz berdi.")
