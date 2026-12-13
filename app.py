@@ -9,6 +9,8 @@ app = Flask("telegram_bot")
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 GEMINI_KEY = os.environ.get("GEMINI_KEY")
+CF_ACCOUNT_ID = os.environ.get("CF_ACCOUNT_ID")
+CF_API_TOKEN = os.environ.get("CF_API_TOKEN")
 ADMIN_ID = 8744987583
 
 s = chr(47)
@@ -18,7 +20,7 @@ tg_manzil = p + "api." + "telegram." + "org" + s + "bot" + str(BOT_TOKEN)
 tg_file_manzil = p + "api." + "telegram." + "org" + s + "file" + s + "bot" + str(BOT_TOKEN)
 
 gemini_base = p + "generativelanguage." + "googleapis." + "com" + s + "v1beta" + s + "models" + s
-poll_base = p + "image." + "pollinations." + "ai" + s + "prompt" + s
+cf_base = p + "api." + "cloudflare." + "com" + s + "client" + s + "v4" + s + "accounts" + s + str(CF_ACCOUNT_ID) + s + "ai" + s + "run" + s
 gemini_manzil = gemini_base + "gemini-3.8-flash:generateContent?key=" + str(GEMINI_KEY)
 headers = {
     "Content-Type": "application/json"
@@ -88,26 +90,37 @@ def inglizchaga_tarjima(matn):
         pass
     return matn
 
-def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None):
+ def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None):
     requests.post(f"{tg_manzil}/sendChatAction", json={"chat_id": chat_id, "action": "upload_photo"})
-    inglizcha = urllib.parse.quote(inglizchaga_tarjima(prompt))
-    seed = random.randint(1, 999999)
-
-    if rasm_url:
-        kod_url = urllib.parse.quote(rasm_url, safe="")
-        url = f"{poll_base}{inglizcha}?model=kontext&image={kod_url}&seed={seed}&nologo=true"
-    else:
-        url = f"{poll_base}{inglizcha}?model=flux&width=1024&height=1024&seed={seed}&nologo=true"
+    inglizcha = inglizchaga_tarjima(prompt)
+    cf_headers = {"Authorization": f"Bearer {CF_API_TOKEN}"}
 
     try:
-        res = requests.get(url, timeout=90)
-        if res.status_code == 200 and "image" in res.headers.get("Content-Type", ""):
-            rasm_yuborish(chat_id, res.content, "Tayyor!")
+        if rasm_url:
+            rasm_bayt = requests.get(rasm_url).content
+            model_url = cf_base + "@cf/runwayml/stable-diffusion-v1-5-img2img"
+            payload = {
+                "prompt": inglizcha,
+                "image": list(rasm_bayt),
+                "strength": 0.65
+            }
+            res = requests.post(model_url, headers=cf_headers, json=payload, timeout=90)
+            if res.status_code == 200 and "image" in res.headers.get("Content-Type", ""):
+                rasm_yuborish(chat_id, res.content, "Tayyor!")
+                return
         else:
-            xabar_yuborish(chat_id, "Hozir rasm serveri band, birozdan so'ng qayta urinib ko'ring.")
-    except Exception:
+            model_url = cf_base + "@cf/black-forest-labs/flux-1-schnell"
+            res = requests.post(model_url, headers=cf_headers, json={"prompt": inglizcha}, timeout=90).json()
+            if res.get("success") and "image" in res.get("result", {}):
+                tayyor_rasm = base64.b64decode(res["result"]["image"])
+                rasm_yuborish(chat_id, tayyor_rasm, "Tayyor!")
+                return
+
+        xabar_yuborish(chat_id, "Rasmni tayyorlab bo'lmadi, buyruqni boshqacharoq yozib ko'ring.")
+    except Exception as e:
+        print("CF xato:", e)
         xabar_yuborish(chat_id, "Rasm tayyorlashda xatolik yuz berdi.")
-        
+    
 @app.route("/", methods=["GET"])
 def home():
     return "Bot 24/7 faol ishlamoqda!", 200
