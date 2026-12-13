@@ -105,15 +105,19 @@ def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None
             img.save(buf, format="PNG")
             png_bayt = buf.getvalue()
 
-            model_url = cf_base + "@cf/runwayml/stable-diffusion-v1-5-img2img"
-            payload = {
-                "prompt": inglizcha,
-                "image": list(png_bayt),
-                "strength": 0.65
+            model_url = cf_base + "@cf/black-forest-labs/flux-2-klein-4b"
+            files = {
+                "input_image_0": ("rasm.png", png_bayt, "image/png")
             }
-            res = requests.post(model_url, headers=cf_headers, json=payload, timeout=90)
-            if res.status_code == 200 and "image" in res.headers.get("Content-Type", ""):
-                rasm_yuborish(chat_id, res.content, "Tayyor!")
+            data = {
+                "prompt": inglizcha,
+                "width": "512",
+                "height": "512"
+            }
+            res = requests.post(model_url, headers=cf_headers, files=files, data=data, timeout=90).json()
+            if res.get("success") and "image" in res.get("result", {}):
+                tayyor_rasm = base64.b64decode(res["result"]["image"])
+                rasm_yuborish(chat_id, tayyor_rasm, "Tayyor!")
                 return
         else:
             model_url = cf_base + "@cf/black-forest-labs/flux-1-schnell"
