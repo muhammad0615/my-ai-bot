@@ -187,7 +187,7 @@ def webhook():
 
     if rasmlar:
         file_id = rasmlar[-1]["file_id"]
-                rasm_b64, rasm_url = tg_rasmni_olish(file_id)
+        rasm_b64, rasm_url = tg_rasmni_olish(file_id)
         if not rasm_b64:
             xabar_yuborish(chat_id, "Rasmni yuklab olishda xatolik bo'ldi.")
             return "OK", 200
@@ -197,7 +197,7 @@ def webhook():
         tahrir_soralganmi = any(s in izoh_kichik for s in TAHRIRLASH_SOZLARI)
 
         if izoh_kichik and (tahrir_soralganmi or (not tahlil_soralganmi and "?" not in izoh_kichik)):
-                        ai_rasm_yarat_yoki_tahrirla(chat_id, izoh, rasm_url=rasm_url)
+            ai_rasm_yarat_yoki_tahrirla(chat_id, izoh, rasm_url=rasm_url)
             return "OK", 200
 
         requests.post(f"{tg_manzil}/sendChatAction", json={
