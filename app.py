@@ -82,7 +82,12 @@ def inglizchaga_tarjima(matn):
     try:
         payload = {
             "contents": [{"role": "user", "parts": [{
-                "text": "Translate this image prompt into clear English. Return ONLY the English text: " + matn
+                "text": (
+                    "Translate this image instruction into clear English. "
+                    "If editing a photo with a person, explicitly add: "
+                    "'Keep the person's exact face, facial features, expression, body, and pose completely unchanged and identical to the original image.' "
+                    "Return ONLY the English prompt: " + matn
+                )
             }]}]
         }
         res = requests.post(gemini_manzil, headers=headers, json=payload, timeout=15).json()
@@ -102,7 +107,7 @@ def ai_rasm_yarat_yoki_tahrirla(chat_id, prompt, rasm_base64=None, rasm_url=None
             rasm_bayt = requests.get(rasm_url).content
             img = Image.open(io.BytesIO(rasm_bayt)).convert("RGB")
             w, h = img.size
-            scale = 768 / max(w, h)
+            scale = 1024 / max(w, h)
             new_w = max(256, (int(w * scale) // 16) * 16)
             new_h = max(256, (int(h * scale) // 16) * 16)
             img = img.resize((new_w, new_h), Image.LANCZOS)
