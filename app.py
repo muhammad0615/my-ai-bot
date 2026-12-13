@@ -29,7 +29,7 @@ headers = {
 foydalanuvchi_tarixi = {}
 foydalanuvchilar = set()
 admin_holati = {}
-
+oxirgi_rasm = {}
 qoida = (
     "Sen doim faqat o'zbek tilida javob berasan. "
     "Imlo xatolarimni ham tushunib, chiroyli va tushunarli javob qaytarasan. "
@@ -138,6 +138,17 @@ def webhook():
     izoh = xabar.get("caption", "")
     rasmlar = xabar.get("photo")
     chat_id = xabar.get("chat", {}).get("id")
+    reply_rasm = xabar.get("reply_to_message", {}).get("photo")
+    if not rasmlar and matn and reply_rasm:
+        rasmlar = reply_rasm
+        izoh = matn
+        matn = None
+    elif not rasmlar and matn and chat_id in oxirgi_rasm:
+        matn_kichik = matn.lower().strip()
+        if any(s in matn_kichik for s in TAHRIRLASH_SOZLARI) and not any(s in matn_kichik for s in YASASH_SOZLARI):
+            rasmlar = [{"file_id": oxirgi_rasm[chat_id]}]
+            izoh = matn
+            matn = None
 
     if not chat_id or (not matn and not rasmlar):
         return "OK", 200
@@ -200,6 +211,7 @@ def webhook():
 
     if rasmlar:
         file_id = rasmlar[-1]["file_id"]
+        oxirgi_rasm[chat_id] = file_id
         rasm_b64, rasm_url = tg_rasmni_olish(file_id)
         if not rasm_b64:
             xabar_yuborish(chat_id, "Rasmni yuklab olishda xatolik bo'ldi.")
